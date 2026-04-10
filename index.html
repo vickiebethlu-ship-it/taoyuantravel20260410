@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>桃園青埔永續親子一日遊 - 為韓國家庭客製化</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Chosen Palette: 溫暖大地色系 (Warm Earth Tones) 與 寧靜水色 (Calm Aqua) 結合。背景使用 stone-50，文字為 stone-800，強調色使用 teal-600 (代表永續與水) 與 amber-600 (代表農場的溫暖與陽光)。 -->
+    
+    <!-- Application Structure Plan: 
+    1. 英雄區塊 (Hero): 確立主題與情感連結，針對韓國家庭遊客的歡迎與概述。
+    2. 客群與策略 (Overview): 使用雷達圖展示如何滿足家庭遊客的痛點與爽點。
+    3. 互動式行程表 (Interactive Itinerary): 核心區塊。左側為時間軸導覽，右側為詳細資訊動態更新區。方便使用者依時間點探索交通、活動與無障礙評估。
+    4. 永續與同理心解決方案 (Empathy & Solutions): 針對網路負評，提出既環保又有溫度的創新解法 (卡片互動)。
+    5. 風險管理 (Risk Management): 手風琴式折疊選單，針對突發狀況提供備案。
+    6. 預估花費 (Budget): 甜甜圈圖視覺化呈現花費比例，幫助中產家庭掌控預算。
+    此結構以「總覽 -> 細節 -> 挑戰解決 -> 實務規劃」的邏輯推進，確保使用者能直觀且全面地掌握行程資訊。 -->
+    
+    <!-- Visualization & Content Choices: 
+    - 旅客需求分析: 雷達圖 (Chart.js) -> 直觀呈現此行程如何覆蓋「慢節奏」、「科技便利」、「在地體驗」等韓國家庭爽點。
+    - 行程細節: 互動式頁籤 (Vanilla JS + HTML/CSS) -> 將一日行程分塊，避免資訊超載，讓父母能清晰掌握每個時間點的移動方式與地形。
+    - 費用預估: 甜甜圈圖 (Chart.js) -> 清晰劃分各項支出比例，符合中產階級對生活品質投資的預算掌控需求。
+    - 負評解決方案: 翻轉或展開卡片 (HTML/CSS) -> 呈現「痛點」到「永續解法」的轉換過程。
+    CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            light: '#f5f5f4', // stone-100
+                            DEFAULT: '#0d9488', // teal-600
+                            dark: '#115e59', // teal-800
+                            accent: '#d97706', // amber-600
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Chart Container Requirements */
+        .chart-container { 
+            position: relative; 
+            width: 100%; 
+            max-width: 500px; 
+            margin-left: auto; 
+            margin-right: auto; 
+            height: 300px; 
+            max-height: 400px; 
+        }
+        @media (min-width: 768px) { 
+            .chart-container { height: 350px; } 
+        }
+        
+        /* Custom UI Elements */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        .nav-link.active {
+            color: #0d9488;
+            border-bottom: 2px solid #0d9488;
+        }
+        .timeline-btn.active {
+            background-color: #0d9488;
+            color: white;
+            border-color: #0d9488;
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 font-sans antialiased">
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 glass-card shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl text-brand font-bold">&#127807; 綠色慢遊桃園</span>
+                </div>
+                <div class="hidden md:flex space-x-8 items-center">
+                    <a href="#overview" class="nav-link font-medium text-stone-500 hover:text-brand transition">客群洞察</a>
+                    <a href="#itinerary" class="nav-link font-medium text-stone-500 hover:text-brand transition">互動行程</a>
+                    <a href="#solutions" class="nav-link font-medium text-stone-500 hover:text-brand transition">同理心解法</a>
+                    <a href="#budget" class="nav-link font-medium text-stone-500 hover:text-brand transition">預算與風險</a>
+                </div>
+                <!-- Mobile Menu Button (Icon using unicode) -->
+                <div class="flex md:hidden items-center">
+                    <button id="mobile-menu-btn" class="text-3xl text-stone-600 focus:outline-none">&#9776;</button>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-stone-200">
+            <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+                <a href="#overview" class="block px-3 py-2 text-stone-600 hover:text-brand hover:bg-stone-50 rounded-md">客群洞察</a>
+                <a href="#itinerary" class="block px-3 py-2 text-stone-600 hover:text-brand hover:bg-stone-50 rounded-md">互動行程</a>
+                <a href="#solutions" class="block px-3 py-2 text-stone-600 hover:text-brand hover:bg-stone-50 rounded-md">同理心解法</a>
+                <a href="#budget" class="block px-3 py-2 text-stone-600 hover:text-brand hover:bg-stone-50 rounded-md">預算與風險</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="relative bg-brand-dark text-white py-20 px-4 overflow-hidden">
+        <div class="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent"></div>
+        <div class="max-w-4xl mx-auto text-center relative z-10">
+            <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight mb-4">韓國親子專屬：青埔生態與藝術一日遊</h1>
+            <p class="text-lg md:text-xl text-stone-200 mb-8 max-w-2xl mx-auto">
+                從高鐵桃園站出發，結合「陽榮生態農場」的食農體驗與「橫山書法藝術館」的靜謐美學。全程考量孩童體力與永續交通，為首爾都會家庭打造零壓力的慢節奏回憶。
+            </p>
+            <a href="#itinerary" class="inline-block bg-brand-accent hover:bg-amber-500 text-white font-bold py-3 px-8 rounded-full transition shadow-lg transform hover:-translate-y-1">
+                開始探索行程 &#8595;
+            </a>
+        </div>
+    </header>
+
+    <!-- Overview & Strategy Section -->
+    <section id="overview" class="py-16 px-4 max-w-6xl mx-auto">
+        <div class="mb-12 text-center">
+            <h2 class="text-3xl font-bold text-stone-800 mb-4">設計理念與客群洞察</h2>
+            <p class="text-stone-600 max-w-2xl mx-auto">我們分析了35-45歲韓國首爾家庭遊客的需求，他們渴望逃離都市節奏，尋找高品質、能創造親子深度連結的體驗，同時對語言障礙與交通轉乘感到焦慮。</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+            <!-- Radar Chart Container -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-stone-100">
+                <h3 class="text-xl font-bold text-center mb-4 text-brand">行程滿意度預測模型</h3>
+                <div class="chart-container">
+                    <canvas id="personaChart"></canvas>
+                </div>
+                <p class="text-xs text-stone-400 text-center mt-2">資料來源：旅客痛點與爽點分析轉換</p>
+            </div>
+            
+            <div class="space-y-6">
+                <div class="bg-teal-50 border-l-4 border-brand p-5 rounded-r-lg">
+                    <h4 class="text-lg font-bold text-brand-dark flex items-center mb-2">
+                        <span class="text-2xl mr-2">&#128694;</span> 克服地形與體力障礙
+                    </h4>
+                    <p class="text-stone-700 text-sm">
+                        考慮到6-12歲孩童無需嬰兒車但耐力有限，且農場可能地面不平。我們將農場安排在早上體力最好時，下午前往地勢平坦、具備完善步道與空調的橫山書法館。交通方面，步行超過15分鐘即安排大眾運輸。
+                    </p>
+                </div>
+                <div class="bg-amber-50 border-l-4 border-brand-accent p-5 rounded-r-lg">
+                    <h4 class="text-lg font-bold text-amber-800 flex items-center mb-2">
+                        <span class="text-2xl mr-2">&#127806;</span> 永續與在地化結合
+                    </h4>
+                    <p class="text-stone-700 text-sm">
+                        落實「在地吃、在地買」，午餐於陽榮農場享用自產食材，大幅減少食物碳足跡。全程移動優先使用高鐵、捷運與市區公車，減少私人包車帶來的環境負荷。
+                    </p>
+                </div>
+                <div class="bg-blue-50 border-l-4 border-blue-500 p-5 rounded-r-lg">
+                    <h4 class="text-lg font-bold text-blue-800 flex items-center mb-2">
+                        <span class="text-2xl mr-2">&#128241;</span> 語言無礙與科技便利
+                    </h4>
+                    <p class="text-stone-700 text-sm">
+                        透過事前提供完整的公車動態連結(桃園公車動態系統)與韓文翻譯指引小卡（數位版），降低語言不通帶來的焦慮感，發揮科技便利的「爽點」。
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive Itinerary Section -->
+    <section id="itinerary" class="py-16 px-4 bg-stone-100">
+        <div class="max-w-6xl mx-auto">
+            <div class="mb-12 text-center">
+                <h2 class="text-3xl font-bold text-stone-800 mb-4">客製化互動行程表</h2>
+                <p class="text-stone-600 max-w-2xl mx-auto">點擊左側時間軸，查看各階段的詳細活動、交通接駁、地形評估與永續特色。</p>
+            </div>
+
+            <div class="flex flex-col lg:flex-row gap-8">
+                <!-- Timeline Navigation -->
+                <div class="lg:w-1/3 flex flex-row lg:flex-col overflow-x-auto lg:overflow-hidden gap-2 pb-4 lg:pb-0" id="timeline-nav">
+                    <!-- Buttons generated by JS -->
+                </div>
+
+                <!-- Detail Panel -->
+                <div class="lg:w-2/3">
+                    <div id="itinerary-detail" class="bg-white rounded-2xl shadow-md border border-stone-200 p-6 md:p-8 min-h-[450px] transition-opacity duration-300">
+                        <!-- Content injected by JS -->
+                        <div class="flex justify-center items-center h-full text-stone-400">
+                            請點擊左側時間點以顯示行程細節
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Empathy & Solutions Section -->
+    <section id="solutions" class="py-16 px-4 max-w-6xl mx-auto">
+        <div class="mb-12 text-center">
+            <h2 class="text-3xl font-bold text-stone-800 mb-4">傾聽評論：既環保又有溫度的解方</h2>
+            <p class="text-stone-600 max-w-2xl mx-auto">我們分析了Google Maps近兩年的真實負評，運用同理心地圖思維，將旅客的不滿轉化為符合永續理念的貼心服務。</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Farm Solution -->
+            <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-md transition">
+                <div class="bg-red-50 p-4 border-b border-red-100">
+                    <h3 class="font-bold text-red-700 flex items-center">
+                        <span class="mr-2">&#10060;</span> 陽榮農場負評痛點
+                    </h3>
+                    <p class="text-sm text-stone-600 mt-2">「假日人太多擠爆、夏天去很熱很悶、有蚊蟲、動物味道重。」</p>
+                </div>
+                <div class="p-6">
+                    <h3 class="font-bold text-brand flex items-center mb-3">
+                        <span class="mr-2">&#10004;</span> 永續與溫度解方
+                    </h3>
+                    <ul class="space-y-3 text-sm text-stone-700">
+                        <li class="flex items-start">
+                            <span class="text-amber-500 mr-2">&#9733;</span>
+                            <div><strong>提早入園避開人潮：</strong> 行程安排09:20抵達，避開下午高峰。農場早晨空氣較清新，動物也較活躍。</div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-amber-500 mr-2">&#9733;</span>
+                            <div><strong>天然防蚊與溫度照顧：</strong> 建議農場入口提供「香草植物自製天然防蚊液」給旅客噴灑，無化學污染且具在地特色。發放斗笠遮陽，既環保又能拍出有趣的在地家庭照。</div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-amber-500 mr-2">&#9733;</span>
+                            <div><strong>生命教育轉譯：</strong> 將「味道重」透過導覽牌(附韓文QR code)轉化為教育素材，向孩子解釋農場生態循環與堆肥的概念，化嫌惡為知識。</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Art Center Solution -->
+            <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-md transition">
+                <div class="bg-red-50 p-4 border-b border-red-100">
+                    <h3 class="font-bold text-red-700 flex items-center">
+                        <span class="mr-2">&#10060;</span> 橫山書法藝術館負評痛點
+                    </h3>
+                    <p class="text-sm text-stone-600 mt-2">「小孩看不懂書法覺得無聊、靜態展覽不適合活潑的孩子、場館雖然美但很快逛完。」</p>
+                </div>
+                <div class="p-6">
+                    <h3 class="font-bold text-brand flex items-center mb-3">
+                        <span class="mr-2">&#10004;</span> 永續與溫度解方
+                    </h3>
+                    <ul class="space-y-3 text-sm text-stone-700">
+                        <li class="flex items-start">
+                            <span class="text-amber-500 mr-2">&#9733;</span>
+                            <div><strong>動靜結合的水岸尋寶：</strong> 不強求小孩待在展廳。善用外部埤塘生態園區，設計「尋找飛機」與「觀察水鳥」的戶外任務，消耗體力同時親近自然。</div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-amber-500 mr-2">&#9733;</span>
+                            <div><strong>互動科技體驗：</strong> 重點引導孩子體驗館內的「數位互動書寫區」與「VR/AR體驗」(若有展出)，運用韓國遊客喜愛的「科技便利」吸引注意力。</div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-amber-500 mr-2">&#9733;</span>
+                            <div><strong>無障礙喘息空間：</strong> 館內有無障礙設施與冷氣，作為下午避暑與父母短暫休息的庇護所，解決帶小孩容易疲累的問題。</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Risk Management & Budget -->
+    <section id="budget" class="py-16 px-4 bg-stone-100">
+        <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12">
+            
+            <!-- Risk Management -->
+            <div>
+                <h2 class="text-3xl font-bold text-stone-800 mb-6">風險管理與備案</h2>
+                <div class="space-y-4">
+                    <div class="bg-white border border-stone-200 rounded-lg overflow-hidden">
+                        <button class="w-full px-6 py-4 text-left font-bold text-stone-800 bg-stone-50 hover:bg-stone-100 flex justify-between items-center toggle-btn">
+                            風險 1：突發大雨或極端炎熱天氣
+                            <span class="text-xl">&#43;</span>
+                        </button>
+                        <div class="px-6 py-4 text-sm text-stone-600 hidden toggle-content">
+                            <strong>備案：</strong> 若早晨下大雨，陽榮農場多數農事無法進行。可立即調換順序，早上去橫山書法館(室內)或鄰近的 Xpark 水族館(全室內)。中午於華泰名品城室內用餐。若午後雷陣雨，則延長在書法館內的停留時間。
+                        </div>
+                    </div>
+                    <div class="bg-white border border-stone-200 rounded-lg overflow-hidden">
+                        <button class="w-full px-6 py-4 text-left font-bold text-stone-800 bg-stone-50 hover:bg-stone-100 flex justify-between items-center toggle-btn">
+                            風險 2：孩童體力透支鬧情緒
+                            <span class="text-xl">&#43;</span>
+                        </button>
+                        <div class="px-6 py-4 text-sm text-stone-600 hidden toggle-content">
+                            <strong>備案：</strong> 行程設計已考量小孩體力，但若發生，可直接取消書法館戶外散步環節。利用桃園機捷的冷氣車廂作為休息空間，或提早返回高鐵站旁的華泰名品城美食街吃甜點安撫。
+                        </div>
+                    </div>
+                    <div class="bg-white border border-stone-200 rounded-lg overflow-hidden">
+                        <button class="w-full px-6 py-4 text-left font-bold text-stone-800 bg-stone-50 hover:bg-stone-100 flex justify-between items-center toggle-btn">
+                            風險 3：等不到公車或語言不通上錯車
+                            <span class="text-xl">&#43;</span>
+                        </button>
+                        <div class="px-6 py-4 text-sm text-stone-600 hidden toggle-content">
+                            <strong>備案：</strong> 提供導遊手機上的「桃園公車動態系統」韓文翻譯操作圖。若公車班次延誤超過20分鐘，為確保小孩不耐煩，備案為搭乘計程車/Uber（青埔區內移動計程車費約 150-250 NTD，對中產家庭可負擔且能迅速解決痛點）。
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Budget Chart -->
+            <div>
+                <h2 class="text-3xl font-bold text-stone-800 mb-6">預估花費 (2大2小)</h2>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
+                    <div class="chart-container" style="height: 250px;">
+                        <canvas id="budgetChart"></canvas>
+                    </div>
+                    <div class="mt-6 text-sm text-stone-700">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b-2 border-stone-200">
+                                    <th class="py-2">項目</th>
+                                    <th class="py-2">說明</th>
+                                    <th class="py-2 text-right">預估 (NTD)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="border-b border-stone-100">
+                                    <td class="py-2 font-semibold">門票與活動</td>
+                                    <td class="py-2">農場門票100/人(可折抵), 書法館全票100/人, 優待票50/人</td>
+                                    <td class="py-2 text-right">$ 700</td>
+                                </tr>
+                                <tr class="border-b border-stone-100">
+                                    <td class="py-2 font-semibold">在地餐飲</td>
+                                    <td class="py-2">農場內運用門票折抵後，購買在地農村簡餐與鮮蔬</td>
+                                    <td class="py-2 text-right">$ 600</td>
+                                </tr>
+                                <tr class="border-b border-stone-100">
+                                    <td class="py-2 font-semibold">綠色交通</td>
+                                    <td class="py-2">桃園公車票價(每趟18元), 機捷A17-A18(20元)</td>
+                                    <td class="py-2 text-right">$ 250</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 font-semibold">紀念品/零用</td>
+                                    <td class="py-2">在地農產品、書法館文創小物</td>
+                                    <td class="py-2 text-right">$ 450</td>
+                                </tr>
+                            </tbody>
+                            <tfoot class="font-bold text-brand">
+                                <tr>
+                                    <td colspan="2" class="py-3 text-right">總預估花費 (約合韓元 85,000 KRW)：</td>
+                                    <td class="py-3 text-right">$ 2,000 NTD</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-stone-800 text-stone-400 py-8 text-center text-sm">
+        <div class="max-w-6xl mx-auto px-4">
+            <p class="mb-2">&#127758; 永續旅遊行動：此行程設計以低碳排、支持在地經濟與社會文化包容為核心。</p>
+            <p>參考資料來源：</p>
+            <ul class="flex justify-center space-x-4 mb-4">
+                <li><a href="https://tmofa.tycg.gov.tw" target="_blank" class="hover:text-white underline">橫山書法藝術館官網</a></li>
+                <li><a href="https://ebus.tycg.gov.tw/ebus/" target="_blank" class="hover:text-white underline">桃園公車動態系統</a></li>
+                <li><a href="https://www.tymetro.com.tw" target="_blank" class="hover:text-white underline">桃園機捷時刻表</a></li>
+                <li>Google Maps 景點評論與實地遊記</li>
+            </ul>
+            <p>&copy; 2026 Sustainable Taoyuan Travel Design.</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Data Storage: Itinerary Information
+        const itineraryData = [
+            {
+                id: 'time-0900',
+                time: '09:00 - 09:20',
+                title: '抵達高鐵桃園站 & 轉乘公車',
+                location: '高鐵桃園站 (A18)',
+                icon: '&#128644;',
+                transport: '【公車】步行至高鐵桃園站公車站，搭乘 L508路線 或 5089公車 (車程約15-20分鐘)。',
+                terrain: '車站內設有電梯與平坦通道，無障礙設施完善。',
+                activities: [
+                    '在車站大廳確認裝備 (水壺裝滿水、防曬用品)。',
+                    '使用智慧型手機開啟「桃園公車動態系統」確認班次。'
+                ],
+                sustainability: '搭乘大眾運輸取代計程車，減少初始碳足跡。',
+                reason: '9點到達讓孩子有充足睡眠。高鐵轉公車是最直接的永續交通方式。'
+            },
+            {
+                id: 'time-0940',
+                time: '09:40 - 12:30',
+                title: '農事體驗與在地午餐',
+                location: '陽榮生態農場',
+                icon: '&#128017;',
+                transport: '【步行】下公車後步行約1-2分鐘即可抵達農場入口。',
+                terrain: '農場內有部分泥土路與石子路，建議穿著包鞋。無陡坡，6-12歲孩童行走無礙。',
+                activities: [
+                    '09:40-10:00：領取飼料，體驗餵小羊、兔子、天竺鼠 (建立對動物的同理心)。',
+                    '10:00-11:30：參與釣青蛙或撿雞蛋體驗 (體驗農村生活)。',
+                    '11:30-12:30：使用門票折抵，於農場內享用以在地食材製作的簡餐與鮮炒青菜。'
+                ],
+                sustainability: '實踐「在地吃、在地買」理念，減少食物里程。提供食農教育，讓韓國孩子了解台灣當地農作。',
+                reason: '假日農場人潮多，10點前抵達能避開擁擠，確保體驗品質。中午就地用餐解決帶小孩找餐廳的痛點。'
+            },
+            {
+                id: 'time-1230',
+                time: '12:30 - 13:30',
+                title: '前往藝術的殿堂',
+                location: '農場 -> 書法藝術館',
+                icon: '&#128652;',
+                transport: '【公車+步行】從農場搭乘原路線公車返回至「捷運領航站(A17)」附近站牌，下車後沿大豐四街平坦人行道步行約 10 分鐘。',
+                terrain: '青埔區人行道寬敞平坦，無騎樓高低落差，非常適合帶著微疲倦的孩子散步。',
+                activities: [
+                    '車上稍作休息。',
+                    '沿途欣賞青埔重劃區的城市綠化景觀。'
+                ],
+                sustainability: '利用現有公車路網結合短程步行 (符合30分鐘內步行原則)，培養放慢腳步的旅行節奏。',
+                reason: '利用午飯後的時間移動，10分鐘的步行剛好幫助消化，且平坦路面不會造成太大負擔。'
+            },
+            {
+                id: 'time-1330',
+                time: '13:30 - 16:00',
+                title: '書法美學與水岸生態',
+                location: '橫山書法藝術館',
+                icon: '&#127912;',
+                transport: '【步行】園區內自由漫步。',
+                terrain: '館內全平坦且有冷氣與電梯。戶外環湖步道為平緩木棧道與石板路，零障礙。',
+                activities: [
+                    '13:30-14:30：參觀館內展覽。引導孩子體驗「數位互動書寫區」，用科技降低語言門檻。',
+                    '14:30-16:00：至戶外大園尖山遺址旁的湖畔散步。進行「找尋起降飛機」的遊戲，以機場為背景拍照留念。'
+                ],
+                sustainability: '書法館建築本身即融入地景，自然採光與水岸通風設計。戶外生態池保留了在地陂塘文化。',
+                reason: '下午天氣較熱，先在室內吹冷氣看展(爽點)。傍晚前陽光柔和，再到戶外散步看飛機，動靜皆宜。'
+            },
+            {
+                id: 'time-1600',
+                time: '16:00 - 16:30',
+                title: '搭捷運輕快賦歸',
+                location: '書法館 -> 高鐵桃園站',
+                icon: '&#128647;',
+                transport: '【步行+捷運】從書法館漫步10分鐘回捷運領航站(A17)，搭乘桃園機場捷運1站(約2分鐘)抵達高鐵桃園站(A18)。',
+                terrain: '捷運站內皆有手扶梯與電梯，對玩了一天體力下降的家庭極度友善。',
+                activities: [
+                    '體驗乾淨整潔的台灣捷運系統。',
+                    '抵達高鐵站後，可至華泰名品城簡單採買或搭車返回住宿地。'
+                ],
+                sustainability: '軌道運輸是最低碳的交通方式之一。',
+                reason: '結束一天行程，孩子可能走不動了。利用捷運1站的距離，既體驗了不同的交通工具，又免去長途步行的崩潰風險。'
+            }
+        ];
+
+        // Core Interaction Logic
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // 1. Render Timeline Navigation & Detail
+            const navContainer = document.getElementById('timeline-nav');
+            const detailContainer = document.getElementById('itinerary-detail');
+            let currentActiveId = itineraryData[0].id;
+
+            function renderDetail(data) {
+                detailContainer.style.opacity = '0';
+                setTimeout(() => {
+                    detailContainer.innerHTML = `
+                        <div class="flex items-center text-brand mb-4">
+                            <span class="text-3xl mr-3">${data.icon}</span>
+                            <h3 class="text-2xl font-bold">${data.title}</h3>
+                        </div>
+                        <div class="inline-block bg-stone-100 text-stone-600 px-3 py-1 rounded-full text-sm font-semibold mb-6">
+                            &#9200; ${data.time} | &#128205; ${data.location}
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                            <div class="bg-stone-50 p-4 rounded-lg border border-stone-100">
+                                <h4 class="font-bold text-stone-800 mb-2 border-b border-stone-200 pb-1">活動規劃</h4>
+                                <ul class="list-disc pl-5 text-sm text-stone-600 space-y-1">
+                                    ${data.activities.map(act => `<li>${act}</li>`).join('')}
+                                </ul>
+                            </div>
+                            <div class="bg-stone-50 p-4 rounded-lg border border-stone-100">
+                                <h4 class="font-bold text-stone-800 mb-2 border-b border-stone-200 pb-1">永續與規劃理由</h4>
+                                <p class="text-sm text-brand-dark mb-2"><strong>永續點：</strong>${data.sustainability}</p>
+                                <p class="text-sm text-amber-700"><strong>為何這樣排：</strong>${data.reason}</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-teal-50 p-4 rounded-lg border-l-4 border-brand">
+                            <h4 class="font-bold text-teal-800 mb-1 flex items-center"><span class="mr-2">&#128663;</span> 交通與地形評估</h4>
+                            <p class="text-sm text-stone-700 mb-2">${data.transport}</p>
+                            <p class="text-sm text-stone-600 text-xs mt-1 bg-white p-2 rounded border border-teal-100">${data.terrain}</p>
+                        </div>
+                    `;
+                    detailContainer.style.opacity = '1';
+                }, 150); // slight fade effect
+            }
+
+            itineraryData.forEach((item, index) => {
+                const btn = document.createElement('button');
+                btn.className = `timeline-btn min-w-[120px] text-left px-4 py-3 rounded-lg border border-stone-200 font-medium transition ${index === 0 ? 'active' : 'bg-white text-stone-600 hover:bg-stone-50'}`;
+                btn.innerHTML = `<div class="text-xs opacity-80">${item.time}</div><div class="truncate">${item.location.split(' ')[0]}</div>`;
+                
+                btn.addEventListener('click', () => {
+                    // Update active state
+                    document.querySelectorAll('.timeline-btn').forEach(b => {
+                        b.classList.remove('active');
+                        b.classList.add('bg-white', 'text-stone-600');
+                    });
+                    btn.classList.add('active');
+                    btn.classList.remove('bg-white', 'text-stone-600');
+                    // Render content
+                    renderDetail(item);
+                });
+                navContainer.appendChild(btn);
+            });
+
+            // Initial render
+            renderDetail(itineraryData[0]);
+
+            // 2. Risk Management Accordion
+            const toggles = document.querySelectorAll('.toggle-btn');
+            toggles.forEach(toggle => {
+                toggle.addEventListener('click', () => {
+                    const content = toggle.nextElementSibling;
+                    const icon = toggle.querySelector('span');
+                    if (content.classList.contains('hidden')) {
+                        content.classList.remove('hidden');
+                        toggle.classList.add('text-brand');
+                        icon.innerHTML = '&#8722;'; // minus
+                    } else {
+                        content.classList.add('hidden');
+                        toggle.classList.remove('text-brand');
+                        icon.innerHTML = '&#43;'; // plus
+                    }
+                });
+            });
+
+            // 3. Mobile Menu Toggle
+            const mobileBtn = document.getElementById('mobile-menu-btn');
+            const mobileMenu = document.getElementById('mobile-menu');
+            mobileBtn.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+
+            // Close mobile menu on click
+            document.querySelectorAll('#mobile-menu a').forEach(link => {
+                link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+            });
+
+            // 4. Chart.js Implementations
+            
+            // Radar Chart - Persona Fit
+            const ctxPersona = document.getElementById('personaChart').getContext('2d');
+            new Chart(ctxPersona, {
+                type: 'radar',
+                data: {
+                    labels: ['慢節奏體驗', '科技便利性', '減少環境負荷', '在地飲食文化', '語言無障礙', '無障礙地形'],
+                    datasets: [{
+                        label: '本行程提供之價值',
+                        data: [90, 80, 85, 95, 75, 85],
+                        backgroundColor: 'rgba(13, 148, 136, 0.2)', // brand teal
+                        borderColor: 'rgba(13, 148, 136, 1)',
+                        pointBackgroundColor: 'rgba(217, 119, 6, 1)', // amber accent
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'rgba(217, 119, 6, 1)',
+                        borderWidth: 2
+                    }, {
+                        label: '韓國家庭平均期待值',
+                        data: [70, 90, 60, 80, 95, 70],
+                        backgroundColor: 'rgba(168, 162, 158, 0.2)', // stone
+                        borderColor: 'rgba(168, 162, 158, 1)',
+                        borderWidth: 1,
+                        borderDash: [5, 5]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(0, 0, 0, 0.1)' },
+                            grid: { color: 'rgba(0, 0, 0, 0.1)' },
+                            pointLabels: {
+                                font: { family: '"Noto Sans TC", sans-serif', size: 12 },
+                                color: '#444'
+                            },
+                            ticks: { display: false, min: 0, max: 100 }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { font: { family: '"Noto Sans TC"' } } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) { label += ': '; }
+                                    if (context.parsed.y !== null) { label += context.parsed.r + ' 分'; }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Doughnut Chart - Budget
+            const ctxBudget = document.getElementById('budgetChart').getContext('2d');
+            new Chart(ctxBudget, {
+                type: 'doughnut',
+                data: {
+                    labels: ['門票與活動 (35%)', '在地餐飲 (30%)', '紀念品/零用 (22.5%)', '大眾交通 (12.5%)'],
+                    datasets: [{
+                        data: [700, 600, 450, 250],
+                        backgroundColor: [
+                            '#0d9488', // teal-600
+                            '#d97706', // amber-600
+                            '#78716c', // stone-500
+                            '#3b82f6'  // blue-500
+                        ],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '65%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                font: { family: '"Noto Sans TC"', size: 12 },
+                                usePointStyle: true,
+                                padding: 20
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ' NTD ' + context.parsed;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Active Navigation Highlighting on scroll
+            const sections = document.querySelectorAll('section');
+            const navLinks = document.querySelectorAll('.nav-link');
+
+            window.addEventListener('scroll', () => {
+                let current = '';
+                sections.forEach(section => {
+                    const sectionTop = section.offsetTop;
+                    const sectionHeight = section.clientHeight;
+                    if (scrollY >= (sectionTop - 100)) {
+                        current = section.getAttribute('id');
+                    }
+                });
+
+                navLinks.forEach(link => {
+                    link.classList.remove('active');
+                    if (link.getAttribute('href') === `#${current}`) {
+                        link.classList.add('active');
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
